@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CegahKu Klinik</title>
-<meta name="claude:search" content="Ruang kerja web CegahKu untuk tenaga kesehatan dan admin rumah sakit, dengan satu halaman masuk yang membuka dasbor sesuai peran. Tenaga kesehatan meninjau hasil SPK (forward chaining dan certainty factor), mengirim rekomendasi, baru kemudian membalas chat dan membuat rujukan; yang diberi izin juga mengelola aturan SPK. Admin rumah sakit mengelola akun tenaga kesehatan, memantau SOS dan rujukan masuk. Tampilan kaca buram berwarna pastel. Semua data adalah contoh fiktif.">
+<meta name="claude:search" content="Ruang kerja web CegahKu untuk tenaga kesehatan dan admin rumah sakit, dengan satu halaman masuk yang membuka dasbor sesuai peran. Tenaga kesehatan meninjau hasil SPK (forward chaining dan certainty factor), mengirim rekomendasi, baru kemudian membalas chat dan membuat rujukan; yang diberi izin juga mengelola aturan SPK. Admin rumah sakit mengelola akun tenaga kesehatan, memantau SOS dan rujukan masuk. Tampilan kaca buram berwarna pastel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -40,15 +40,6 @@
       </label>
       <p id="login-error" class="form-error" role="alert"></p>
       <button class="btn btn-primary btn-block" type="submit">Masuk</button>
-      <div class="demo">
-        <p class="muted small">Akun demo (data fiktif), kata sandi <b>demo123</b>:</p>
-        <div class="demo-list">
-          <button type="button" class="chip" data-demo="dokter@cegahku.id">dokter@cegahku.id</button>
-          <button type="button" class="chip" data-demo="bidan@cegahku.id">bidan@cegahku.id</button>
-          <button type="button" class="chip" data-demo="gizi@cegahku.id">gizi@cegahku.id</button>
-          <button type="button" class="chip" data-demo="admin@cegahku.id">admin@cegahku.id</button>
-        </div>
-      </div>
     </form>
   </div>
 </section>
@@ -69,6 +60,8 @@
 <div id="modal-root"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="js/config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/spk.js"></script>

@@ -10,7 +10,6 @@ window.Views = window.Views || {};
   const esc = UI.esc;
   const ORDER = { merah: 0, kuning: 1, hijau: 2 };
   const STATUS = { tinjau: 0, menunggu: 1, dibalas: 2, selesai: 3 };
-  const PANGAN = ['Biji-bijian, umbi', 'Kacang-kacangan', 'Susu dan olahannya', 'Daging, ikan, unggas', 'Telur', 'Sayur dan buah vitamin A', 'Sayur dan buah lain'];
   const FASE = { hamil: 'Hamil', nifas: 'Nifas', menyusui: 'Menyusui' };
   const KELOMPOK = ['Antropometri', 'Riwayat lahir', 'Penyakit anak', 'Lingkungan', 'Asupan anak', 'Data ibu'];
   const SUMBER = { pasien: 'Kuesioner pasien', ukur: 'Hasil ukur', lahir: 'Data lahir', nakes: 'Diisi tenaga kesehatan' };
@@ -21,13 +20,13 @@ window.Views = window.Views || {};
   };
 
   const izin = () => !!(App.user && App.user.kelolaAturan);
-  const mine = () => db().konsultasi.filter(k => k.nakesId === App.user.id);
+  const mine = () => db().konsultasi;
   const risk = k => SPK.risiko(k);
   const sorted = list => list.slice().sort((a, b) =>
     STATUS[a.status] - STATUS[b.status] || ORDER[risk(a)] - ORDER[risk(b)] || a.masuk.localeCompare(b.masuk));
-  const find = id => db().konsultasi.find(k => k.id === id && k.nakesId === App.user.id);
-  const online = () => db().ketersediaan[App.user.id] !== false;
-  const myRujukan = () => db().rujukan.filter(r => r.nakesId === App.user.id).sort((a, b) => b.waktu.localeCompare(a.waktu));
+  const find = id => db().konsultasi.find(k => k.id === id);
+  const online = () => App.user.online;
+  const myRujukan = () => db().rujukan.slice().sort((a, b) => b.waktu.localeCompare(a.waktu));
   const labelOf = id => {
     const v = db().aturan.variabel.find(x => x.id === id);
     return v ? v.label : (db().aturan.perantara[id] || id);
@@ -83,7 +82,6 @@ window.Views = window.Views || {};
     return `
       <header class="page-head">
         <div><p class="eyebrow">${UI.hariIni()}</p><h1>${UI.salam()}, ${esc(nama)}</h1></div>
-        <span class="demo-tag">Data contoh fiktif</span>
       </header>
       ${hero}
       <nav class="quick" aria-label="Pintasan">
@@ -124,7 +122,7 @@ window.Views = window.Views || {};
         <p class="rec-text">${esc(k.rekomendasi.teks)}</p>
         <small class="muted">${esc(k.rekomendasi.oleh)} · ${UI.tglJam(k.rekomendasi.waktu)}</small></div>`;
     } else {
-      const teks = k.draf !== undefined ? k.draf : SPK.draf(k);
+      const teks = App.draf[k.id] ?? SPK.draf(k);
       rek = `<div class="rec-box">
         <label class="field"><span>Rekomendasi untuk orang tua (draf dari SPK, boleh diubah)</span>
           <textarea id="rek-teks" rows="9">${esc(teks)}</textarea></label>
@@ -138,7 +136,7 @@ window.Views = window.Views || {};
     return `
       <section class="card glass spk">
         <div class="card-head">
-          <div><h2>Hasil SPK</h2><p class="muted small">Basis aturan versi ${A.versi} · hanya tampil di website tenaga kesehatan</p></div>
+          <div><h2>Hasil SPK</h2><p class="muted small">Basis aturan versi ${h.versi} · hanya tampil di website tenaga kesehatan</p></div>
           ${UI.risiko(cat)}
         </div>
         <div class="meter"><div><span class="muted small">CF risiko stunting</span><b class="num">${UI.cf(h.RS)}</b></div>
@@ -244,7 +242,7 @@ window.Views = window.Views || {};
     } else if (tab === 'variabel') {
       isi = `<section class="card glass"><div class="card-head"><h3>${A.variabel.length} variabel (fakta)</h3>
         <button class="btn btn-primary btn-sm" data-act="var-baru">${UI.icon('plus')} Tambah variabel</button></div>
-        <p class="muted small">Variabel adalah gejala, asupan, riwayat, atau data ibu yang dipakai aturan. Variabel baru muncul di kuesioner aplikasi pasien pada pembaruan berikutnya.</p>
+        <p class="muted small">Variabel adalah gejala, asupan, riwayat, atau data ibu yang dipakai aturan. Variabel dari kuesioner pasien langsung ditanyakan di aplikasi.</p>
         <div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>Kelompok</th><th>Variabel</th><th>Sumber data</th><th>Dipakai</th><th></th></tr></thead>
         <tbody>${A.variabel.map(v => `<tr>
@@ -279,6 +277,7 @@ window.Views = window.Views || {};
       <label class="field"><span>Kelompok</span><select name="kelompok">${KELOMPOK.map(g => `<option ${v && v.kelompok === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
       <label class="field"><span>Nama variabel</span><input name="label" value="${esc(v ? v.label : '')}" required placeholder="Contoh: Anak tidak mau makan sayur"></label>
       <label class="field"><span>Sumber data</span><select name="sumber">${Object.entries(SUMBER).map(([k, l]) => `<option value="${k}" ${(v ? v.sumber : 'pasien') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field"><span>Pertanyaan di aplikasi pasien (hanya untuk kuesioner pasien)</span><input name="pertanyaan" value="${esc(v ? v.pertanyaan : '')}" placeholder="Contoh: Anak tidak mau makan sayur dan buah"></label>
       <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="tutup-modal">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
     </form>`);
   }
@@ -342,7 +341,8 @@ window.Views = window.Views || {};
     const k = selected();
     if (!k) return panelStatus();
     const last = k.kurva[k.kurva.length - 1];
-    const beragam = k.makan.length >= 4;
+    const kurva = k.kurva.filter(p => p.z != null);
+    const nilai = (v, satuan) => v == null ? '–' : `${String(v).replace('.', ',')} ${satuan}`;
     const ib = k.ibuData || {};
     return `
       <section class="card glass">
@@ -350,33 +350,33 @@ window.Views = window.Views || {};
         <dl class="kv">
           <dt>Anak</dt><dd>${esc(k.anak)} (${k.jk === 'L' ? 'laki-laki' : 'perempuan'}), ${k.usiaBulan} bulan</dd>
           <dt>Ibu</dt><dd>${esc(k.ibu)}</dd>
-          <dt>Saat lahir</dt><dd>${k.lahir.bb} kg · ${k.lahir.pb} cm · ${k.lahir.usiaKehamilan} minggu</dd>
+          <dt>Saat lahir</dt><dd>${nilai(k.lahir.bb, 'kg')} · ${nilai(k.lahir.pb, 'cm')} · ${nilai(k.lahir.usiaKehamilan, 'minggu')}</dd>
           <dt>Desa</dt><dd>${esc(k.desa)}</dd>
         </dl>
-        ${k.izinData ? '<p class="consent">Orang tua mengizinkan kurva dan catatan makan dibagikan untuk konsultasi ini.</p>' : ''}
+        <p class="consent">${k.izinData ? 'Orang tua mengizinkan kurva pertumbuhan dibagikan untuk konsultasi ini.' : 'Orang tua tidak membagikan kurva pertumbuhan.'}</p>
       </section>
       <section class="card glass">
         <div class="card-head"><h3>Data ibu</h3><button class="btn btn-sm btn-ghost" data-act="ubah-ibu">${UI.icon('edit')} Ubah</button></div>
         <dl class="kv">
           <dt>Fase</dt><dd>${esc(FASE[ib.fase] || 'Tidak sedang hamil atau menyusui')}${ib.tglPersalinan ? ' · persalinan ' + UI.tgl(ib.tglPersalinan) : ''}</dd>
-          <dt>Tinggi badan</dt><dd>${k.tinggiIbu} cm</dd>
+          <dt>Tinggi badan</dt><dd>${nilai(k.tinggiIbu, 'cm')}</dd>
           <dt>LILA</dt><dd>${ib.lila != null ? String(ib.lila).replace('.', ',') + ' cm' : '–'}</dd>
           <dt>Hb</dt><dd>${ib.hb != null ? String(ib.hb).replace('.', ',') + ' g/dL' : '–'}</dd>
           <dt>Tablet tambah darah</dt><dd>${ib.ttdRutin === false ? 'Tidak rutin' : ib.ttdRutin ? 'Rutin' : '–'}</dd>
           <dt>Jarak kehamilan</dt><dd>${ib.jarakHamilBln != null ? ib.jarakHamilBln + ' bulan' : '–'}</dd>
           <dt>Usia ibu</dt><dd>${ib.usia != null ? ib.usia + ' tahun' : '–'}</dd>
+          <dt>Penyakit</dt><dd>${esc(ib.penyakit || '–')}</dd>
         </dl>
         <p class="muted small">Diisi tenaga kesehatan. Orang tua tidak bisa mengubahnya.</p>
       </section>
       <section class="card glass chart">
-        <div class="card-head"><h3>Tinggi badan menurut umur</h3><span class="muted small num">${last.tb} cm</span></div>
-        ${UI.growthChart(k.kurva)}
-        <p class="muted small">Z-score standar WHO. Di bawah −2 SD berarti pendek (stunting). Data contoh.</p>
+        <div class="card-head"><h3>Tinggi badan menurut umur</h3><span class="muted small num">${last ? nilai(last.tb, 'cm') : ''}</span></div>
+        ${kurva.length ? UI.growthChart(kurva) : `<p class="empty">${k.izinData ? 'Belum ada pengukuran yang bisa dinilai.' : 'Tidak dibagikan oleh orang tua.'}</p>`}
+        <p class="muted small">Z-score standar WHO. Di bawah −2 SD berarti pendek (stunting).</p>
       </section>
       <section class="card glass">
-        <div class="card-head"><h3>Makan kemarin</h3><span class="pill ${beragam ? 'p-hijau' : 'p-merah'}">${k.makan.length} dari 7 kelompok</span></div>
-        <ul class="food">${PANGAN.map((p, i) => `<li class="${k.makan.includes(i) ? 'yes' : ''}">${p}</li>`).join('')}</ul>
-        <p class="muted small">${beragam ? 'Cukup beragam (4 kelompok atau lebih).' : 'Kurang beragam: kurang dari 4 kelompok pangan.'}</p>
+        <div class="card-head"><h3>Jawaban cek gejala</h3></div>
+        <ul class="food">${Object.entries(k.jawaban).map(([id, cf]) => `<li class="${cf > 0 ? 'yes' : ''}">${esc(labelOf(id))}: ${cf === 0 ? 'tidak' : cf < 1 ? 'kadang' : 'ya'}</li>`).join('')}</ul>
       </section>
       <section class="card glass">
         <div class="card-head"><h3>Catatan hasil konsultasi</h3></div>
@@ -396,7 +396,7 @@ window.Views = window.Views || {};
       ? `Hasil SPK risiko tinggi${h.penyebab.length ? ' (penyebab dominan: ' + db().aturan.perantara[h.penyebab[0]].toLowerCase() + ')' : ''}; perlu pemeriksaan langsung.` : '';
     UI.modal(`
       <form data-form="rujuk" class="chat-form" style="gap:14px">
-        <div><h2>Rujuk ${esc(k.anak)} ke rumah sakit</h2><p class="muted small">Rujukan masuk ke admin registrasi RS Mitra Sehat agar pendaftaran disiapkan lebih dulu.</p></div>
+        <div><h2>Rujuk ${esc(k.anak)} ke rumah sakit</h2><p class="muted small">Rujukan masuk ke admin registrasi rumah sakit Anda agar pendaftaran disiapkan lebih dulu.</p></div>
         <label class="field"><span>Poli tujuan</span><select id="rujuk-poli" name="poli"><option>Poli Anak</option><option>Poli Gizi Klinik</option><option>Poli Kandungan</option></select></label>
         <label class="field"><span>Urgensi</span><select id="rujuk-urgensi" name="urgensi"><option>Biasa (1 sampai 3 hari)</option><option>Segera (hari ini)</option></select></label>
         <label class="field"><span>Alasan rujukan</span><textarea id="rujuk-alasan" name="alasan" rows="3" required>${esc(alasan)}</textarea></label>
@@ -420,12 +420,14 @@ window.Views = window.Views || {};
           ${[['', 'Belum dinilai'], ['ya', 'Rutin'], ['tidak', 'Tidak rutin']].map(([v, l]) => `<option value="${v}" ${(ib.ttdRutin === true ? 'ya' : ib.ttdRutin === false ? 'tidak' : '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field"><span>Jarak kehamilan (bulan)</span><input name="jarak" inputmode="numeric" value="${tampil(ib.jarakHamilBln)}"></label>
         <label class="field"><span>Usia ibu (tahun)</span><input name="usia" inputmode="numeric" value="${tampil(ib.usia)}"></label>
+        <label class="field"><span>Penyakit ibu</span><input name="penyakit" value="${esc(ib.penyakit || '')}" placeholder="Kosongkan bila tidak ada"></label>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="tutup-modal">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
       </form>`);
   }
 
   // ---------------- Aksi ----------------
-  const bump = () => { db().aturan.versi += 1; UI.toast(`Basis aturan versi ${db().aturan.versi} tersimpan.`); };
+  const simpanBasis = q => q.then(Store.cek).then(() => 'Basis aturan tersimpan sebagai versi baru.');
+  const kosongkan = id => { const el = document.getElementById(id); if (el) el.value = ''; };
   const nextRuleId = () => {
     const max = db().aturan.aturan.reduce((m, r) => Math.max(m, parseInt(String(r.id).replace(/\D/g, ''), 10) || 0), 0);
     return 'R' + String(max + 1).padStart(2, '0');
@@ -444,25 +446,23 @@ window.Views = window.Views || {};
         return;
       case 'filter': App.filter = d.f; return;
       case 'toggle-online':
-        db().ketersediaan[App.user.id] = !online();
-        UI.toast(online() ? 'Anda online. Pasien melihat Anda siap menjawab.' : 'Anda offline.');
-        return;
+        return sb.from('users').update({ online: !online() }).eq('user_id', App.user.id).then(Store.cek)
+          .then(() => online() ? 'Anda offline.' : 'Anda online. Pasien melihat Anda siap menjawab.');
       case 'rujuk': bukaRujuk(); return false;
       case 'ubah-ibu': bukaIbu(); return false;
-      case 'reset-draf': if (k) k.draf = undefined; return;
+      case 'reset-draf': if (k) delete App.draf[k.id]; return;
       case 'kirim-rek': {
         if (!k || k.rekomendasi) return false;
         const el = document.getElementById('rek-teks');
-        const teks = (el ? el.value : (k.draf !== undefined ? k.draf : SPK.draf(k))).trim();
+        const teks = (el ? el.value : App.draf[k.id] ?? SPK.draf(k)).trim();
         if (!teks) { UI.toast('Isi rekomendasi dulu sebelum dikirim.'); return false; }
-        k.rekomendasi = { teks, oleh: App.user.nama, waktu: Store.now() };
-        k.draf = undefined;
-        k.status = 'dibalas';
-        k.pesan.push({ dari: 'sistem', teks: 'Rekomendasi gizi sudah dikirim ke orang tua. Chat konsultasi terbuka.', waktu: Store.now() });
-        UI.toast('Rekomendasi terkirim. Chat sekarang terbuka.');
-        return;
+        return Store.rpc('kirim_rekomendasi', { p_konsul: k.id, p_isi: teks }).then(() => {
+          delete App.draf[k.id];
+          return 'Rekomendasi terkirim. Chat sekarang terbuka.';
+        });
       }
-      case 'selesai': if (k && k.rekomendasi) { k.status = 'selesai'; UI.toast('Konsultasi ditandai selesai.'); } return;
+      case 'selesai':
+        return k && k.rekomendasi ? Store.rpc('selesaikan_konsultasi', { p_konsul: k.id }).then(() => 'Konsultasi ditandai selesai.') : false;
 
       // ----- kelola aturan -----
       case 'tab': App.sel.tab = d.tab; return;
@@ -475,17 +475,17 @@ window.Views = window.Views || {};
         return false;
       }
       case 'var-hapus-ya':
-        A.variabel = A.variabel.filter(v => v.id !== d.id); UI.closeModal(); bump(); return;
+        return simpanBasis(sb.from('variabel').delete().eq('var_kode', d.id));
       case 'aturan-baru': modalAturan(); return false;
       case 'aturan-ubah': modalAturan(d.id); return false;
       case 'aturan-hapus':
         UI.confirmBox(`Hapus aturan ${d.id}?`, 'Penilaian berikutnya tidak memakai aturan ini. Hasil yang sudah dikirim ke orang tua tidak berubah.', 'aturan-hapus-ya', { id: d.id });
         return false;
       case 'aturan-hapus-ya':
-        A.aturan = A.aturan.filter(r => r.id !== d.id); UI.closeModal(); bump(); return;
+        return simpanBasis(sb.from('aturan').delete().eq('aturan_id', d.id));
       case 'aturan-toggle': {
         const r = A.aturan.find(x => x.id === d.id); if (!r) return false;
-        r.aktif = r.aktif === false; bump(); return;
+        return simpanBasis(sb.from('aturan').update({ aktif: !r.aktif }).eq('aturan_id', r.id));
       }
     }
     return false;
@@ -502,9 +502,10 @@ window.Views = window.Views || {};
       if (!/^[A-Z][A-Z0-9]{0,3}$/.test(id)) { UI.toast('ID variabel: huruf dan angka saja, diawali huruf, maksimal 4 karakter.'); return false; }
       if (baru && (A.variabel.some(v => v.id === id) || A.perantara[id])) { UI.toast(`ID ${id} sudah dipakai.`); return false; }
       if (!label) { UI.toast('Nama variabel wajib diisi.'); return false; }
-      const data = { id, kelompok: f.elements.kelompok.value, label, sumber: f.elements.sumber.value };
-      if (baru) A.variabel.push(data); else Object.assign(A.variabel.find(v => v.id === f.dataset.id), data);
-      UI.closeModal(); bump(); return;
+      const sumber = f.elements.sumber.value, pertanyaan = f.elements.pertanyaan.value.trim();
+      if (sumber === 'pasien' && !pertanyaan) { UI.toast('Isi pertanyaan yang akan dibaca orang tua.'); return false; }
+      const data = { kelompok: f.elements.kelompok.value, label, diisi_oleh: sumber, pertanyaan: sumber === 'pasien' ? pertanyaan : null };
+      return simpanBasis(baru ? sb.from('variabel').insert({ var_kode: id, ...data }) : sb.from('variabel').update(data).eq('var_kode', id));
     }
     if (name === 'aturan') {
       const jika = [...f.querySelectorAll('input[name="jika"]:checked')].map(i => i.value);
@@ -512,56 +513,51 @@ window.Views = window.Views || {};
       if (!jika.length) { UI.toast('Pilih minimal satu syarat JIKA.'); return false; }
       if (jika.includes(maka)) { UI.toast('Kesimpulan tidak boleh menjadi syaratnya sendiri.'); return false; }
       if (!(cf >= 0.05 && cf <= 1)) { UI.toast('CF pakar harus antara 0,05 dan 1,00.'); return false; }
-      const data = { jika, maka, cf: Math.round(cf * 100) / 100, aktif: f.elements.aktif.checked };
-      if (f.dataset.id) Object.assign(A.aturan.find(r => r.id === f.dataset.id), data);
-      else A.aturan.push({ id: nextRuleId(), ...data });
-      UI.closeModal(); bump(); return;
+      const data = { jika, maka, cf_pakar: Math.round(cf * 100) / 100, aktif: f.elements.aktif.checked };
+      return simpanBasis(f.dataset.id ? sb.from('aturan').update(data).eq('aturan_id', f.dataset.id) : sb.from('aturan').insert({ aturan_id: nextRuleId(), ...data }));
     }
     if (name === 'rek-teks') {
-      A.rekomendasi.ibu = A.rekomendasi.ibu || {};
-      [...f.elements].filter(e => e.name).forEach(e => {
-        const v = e.value.trim();
-        if (e.name.startsWith('ibu.')) A.rekomendasi.ibu[e.name.slice(4)] = v; else A.rekomendasi[e.name] = v;
-      });
-      bump(); return;
+      const isian = [...f.elements].filter(e => e.name).map(e => ({ kode: e.name, isi: e.value.trim() }));
+      const kosong = isian.filter(t => !t.isi).map(t => t.kode);
+      // Teks kosong dihapus barisnya, supaya draf tidak berisi butir kosong.
+      return simpanBasis(sb.from('teks_rekomendasi').upsert(isian.filter(t => t.isi)).then(Store.cek)
+        .then(() => sb.from('teks_rekomendasi').delete().in('kode', kosong)));
     }
     const k = selected();
     if (!k) return false;
     if (name === 'ibu') {
       const tinggi = num(f.elements.tinggi.value);
       if (!(tinggi >= 120 && tinggi <= 200)) { UI.toast('Tinggi badan ibu tidak masuk akal (120 sampai 200 cm).'); return false; }
-      const opt = n => { const v = f.elements[n].value.trim(); return v === '' ? undefined : num(v); };
-      const ib = { ...(k.ibuData || {}) };
-      const fase = f.elements.fase.value;
-      if (fase) ib.fase = fase; else delete ib.fase;
-      [['lila', 'lila'], ['hb', 'hb'], ['jarakHamilBln', 'jarak'], ['usia', 'usia']].forEach(([key, n]) => {
-        const v = opt(n);
-        if (v === undefined) delete ib[key]; else if (isNaN(v)) { ib.__salah = true; } else ib[key] = v;
-      });
-      if (ib.__salah) { UI.toast('Isi angka dengan benar, misalnya 23,5.'); return false; }
+      const angka = n => { const v = f.elements[n].value.trim(); return v === '' ? null : num(v); };
+      const [lila, hb, jarak, usia] = ['lila', 'hb', 'jarak', 'usia'].map(angka);
+      if ([lila, hb, jarak, usia].some(Number.isNaN)) { UI.toast('Isi angka dengan benar, misalnya 23,5.'); return false; }
       const ttd = f.elements.ttd.value;
-      if (ttd) ib.ttdRutin = ttd === 'ya'; else delete ib.ttdRutin;
-      k.ibuData = ib; k.tinggiIbu = tinggi; k.draf = undefined;
-      UI.closeModal(); UI.toast('Data ibu diperbarui. Hasil SPK dihitung ulang.');
-      return;
+      // Semua kolom dikirim, karena yang tidak ada dianggap dikosongkan.
+      const data = {
+        tinggi_cm: tinggi, lila_cm: lila, hb, jarak_hamil_bln: jarak, usia, ttd_rutin: ttd ? ttd === 'ya' : null,
+        fase_ibu: f.elements.fase.value, tgl_persalinan: (k.ibuData || {}).tglPersalinan, penyakit: f.elements.penyakit.value
+      };
+      return Store.rpc('simpan_data_ibu', { p_konsul: k.id, p_data: data }).then(() => {
+        delete App.draf[k.id];
+        return k.rekomendasi ? 'Data ibu diperbarui.' : 'Data ibu diperbarui. Hasil SPK dihitung ulang.';
+      });
     }
     const text = (f.elements.teks || f.elements.alasan || {}).value?.trim();
     if (!text) return false;
     if (name === 'balas') {
       if (!k.rekomendasi) { UI.toast('Kirim rekomendasi dulu sebelum chat.'); return false; }
-      k.pesan.push({ dari: 'nakes', teks: text, waktu: Store.now() });
-      k.status = 'dibalas';
-      UI.toast('Balasan terkirim ke orang tua.');
+      // Id yang sama untuk teks yang sama, jadi kirim ulang setelah koneksi putus tidak menjadi pesan ganda.
+      const kunci = k.id + text;
+      if (!App.kirim || App.kirim.kunci !== kunci) App.kirim = { kunci, id: crypto.randomUUID() };
+      return Store.rpc('kirim_pesan', { p_konsul: k.id, p_isi: text, p_client_id: App.kirim.id }).then(() => {
+        App.kirim = null; kosongkan('balas-teks');
+        return 'Balasan terkirim ke orang tua.';
+      });
     } else if (name === 'catatan') {
-      k.catatan = k.catatan || [];
-      k.catatan.push({ teks: text, oleh: App.user.nama, waktu: Store.now() });
-      UI.toast('Catatan tersimpan.');
+      return sb.from('catatan_konsultasi').insert({ konsul_id: k.id, isi: text }).then(Store.cek).then(() => { kosongkan('catatan-teks'); return 'Catatan tersimpan.'; });
     } else if (name === 'rujuk') {
       const poli = f.elements.poli.value, urgensi = f.elements.urgensi.value.split(' (')[0];
-      db().rujukan.push({ id: Store.uid('r'), konsulId: k.id, nakesId: App.user.id, dari: App.user.nama, ibu: k.ibu, anak: k.anak, usiaBulan: k.usiaBulan, kontak: k.kontak, poli, urgensi, alasan: text, waktu: Store.now(), status: 'Menunggu' });
-      k.pesan.push({ dari: 'sistem', teks: `Rujukan ke ${poli} (${urgensi.toLowerCase()}) dikirim ke admin rumah sakit.`, waktu: Store.now() });
-      UI.closeModal();
-      UI.toast('Rujukan terkirim ke admin rumah sakit.');
+      return Store.rpc('buat_rujukan', { p_konsul: k.id, p_poli: poli, p_urgensi: urgensi, p_alasan: text }).then(() => 'Rujukan terkirim ke admin rumah sakit.');
     }
   }
 
@@ -578,7 +574,7 @@ window.Views = window.Views || {};
     after: () => { const t = document.getElementById('thread'); if (t) t.scrollTop = t.scrollHeight; },
     search: q => { App.query = q; const el = document.getElementById('cari-hasil'); if (el) el.innerHTML = cariHasil(q); },
     // Draf rekomendasi disimpan saat diketik supaya tidak hilang ketika halaman digambar ulang.
-    draft: v => { const k = selected(); if (k && !k.rekomendasi) { k.draf = v; Store.save(); } },
+    draft: v => { const k = selected(); if (k && !k.rekomendasi) App.draf[k.id] = v; },
     act, submit
   };
 })();

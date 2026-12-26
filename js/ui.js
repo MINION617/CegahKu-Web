@@ -90,21 +90,6 @@ const UI = (() => {
       <text x="${W - R}" y="${H - 1}" text-anchor="end" font-size="9.5" fill="#646b80">usia (bulan)</text></svg>`;
   }
 
-  // ---------- peta ilustrasi lokasi SOS ----------
-  function map(sos) {
-    const px = 30 + sos.x * 2.4, py = 20 + sos.y * 1.4, rs = { x: 250, y: 38 };
-    return `<svg viewBox="0 0 300 180" role="img" aria-label="Ilustrasi lokasi pasien terhadap rumah sakit">
-      <rect width="300" height="180" fill="#eef2ef"/>
-      <path d="M-10 130 C 60 110, 110 150, 180 120 S 280 90, 320 110" fill="none" stroke="#bcd9e6" stroke-width="10"/>
-      <g fill="#e2e7de"><rect x="20" y="20" width="60" height="40" rx="6"/><rect x="100" y="16" width="70" height="48" rx="6"/><rect x="190" y="70" width="70" height="34" rx="6"/><rect x="30" y="80" width="54" height="26" rx="6"/><rect x="120" y="140" width="80" height="28" rx="6"/></g>
-      <g stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"><path d="M0 70 H300"/><path d="M95 0 V180"/><path d="M180 0 V180"/><path d="M0 125 L300 160"/></g>
-      <path d="M${rs.x} ${rs.y} L ${rs.x} 70 L ${px} 70 L ${px} ${py}" fill="none" stroke="#2f7f8f" stroke-width="2.2" stroke-dasharray="5 4"/>
-      <g transform="translate(${rs.x - 13} ${rs.y - 13})"><rect width="26" height="26" rx="7" fill="#2f7f8f"/><path d="M13 7v12M7 13h12" stroke="#fff" stroke-width="3"/></g>
-      <text x="${rs.x}" y="${rs.y - 18}" text-anchor="middle" font-size="10" font-weight="700" fill="#1d2233">RS</text>
-      <g transform="translate(${px} ${py})"><circle r="14" fill="rgba(200,68,58,.2)"/><path d="M0 4s-8-7-8-12a8 8 0 0 1 16 0c0 5-8 12-8 12z" transform="translate(0 -6)" fill="#c8443a"/><circle cy="-14" r="3" fill="#fff"/></g>
-      <text x="8" y="172" font-size="9.5" fill="#646b80">Ilustrasi lokasi, bukan peta asli</text></svg>`;
-  }
-
   // ---------- modal, toast, bunyi ----------
   function modal(html) {
     const root = document.getElementById('modal-root');
@@ -140,5 +125,5 @@ const UI = (() => {
     } catch (e) { /* suara tidak tersedia */ }
   }
 
-  return { esc, cf, confirmBox, icon, jam, tgl, tglJam, ago, menit, hariIni, salam, inisial, risiko, konsulStatus, sosStatus, rujStatus, growthChart, map, modal, closeModal, toast, beep };
+  return { esc, cf, confirmBox, icon, jam, tgl, tglJam, ago, menit, hariIni, salam, inisial, risiko, konsulStatus, sosStatus, rujStatus, growthChart, modal, closeModal, toast, beep };
 })();
